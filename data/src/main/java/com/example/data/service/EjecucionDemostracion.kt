@@ -13,6 +13,7 @@ import com.example.pizzeriaapp.utils.validarZona
 import com.example.pizzeriaapp.utils.TASA_DESCUENTO
 import com.example.pizzeriaapp.utils.inspeccionarClase
 import java.time.LocalDate
+import com.example.pizzeriaapp.model.ResumenPizzeria
 
 private fun seleccionarProductoSimulado(
     menu: List<Producto>,
@@ -27,7 +28,7 @@ private fun seleccionarProductoSimulado(
     }
 }
 
-fun ejecutarDemostracionPizzeria() {
+fun ejecutarDemostracionPizzeria(): ResumenPizzeria {
     val inventario = mutableMapOf(
         "masa" to 50,
         "queso" to 50,
@@ -172,7 +173,15 @@ fun ejecutarDemostracionPizzeria() {
 
     verificarIgualdadYReflexion()
 
-    verificarReportePedidos(arrayOf(pedido))
+    // pedidos realizados. segundoPedido solo se usa para demostrar la combinación
+    val pedidosDia = arrayOf(pedido)
+    verificarReportePedidos(pedidosDia)
+
+    return ResumenPizzeria(
+        totalClientes = clientesRegistrados.size,
+        totalPedidos = pedidosDia.size,
+        nombreUltimoCliente = clientesRegistrados.lastOrNull()?.nombre
+    )
 }
 
 private fun buscarPedidosCompatibles(

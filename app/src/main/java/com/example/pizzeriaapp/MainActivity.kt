@@ -10,15 +10,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
 import com.example.pizzeriaapp.ui.Greeting
-import com.example.pizzeriaapp.service.ejecutarDemostracionPizzeria
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) {
-            ejecutarDemostracionPizzeria()
-        }
         setContent {
             PizzeriaAppTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
