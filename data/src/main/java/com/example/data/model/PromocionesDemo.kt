@@ -8,7 +8,7 @@ object PromocionesDemo {
         fechaReferencia: LocalDate = LocalDate.now()
     ): Promocion {
         return Promocion(
-            nombre = "Promoción de demostración",
+            nombre = "Promoción Hawaiana",
             fechaInicio = fechaReferencia.minusDays(7),
             fechaFin = fechaReferencia.plusDays(7)
         )

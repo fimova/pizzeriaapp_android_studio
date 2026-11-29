@@ -14,6 +14,7 @@ import com.example.pizzeriaapp.utils.TASA_DESCUENTO
 import com.example.pizzeriaapp.utils.inspeccionarClase
 import java.time.LocalDate
 import com.example.pizzeriaapp.model.ResumenPizzeria
+import com.example.data.repository.PizzeriaRepository
 
 private fun seleccionarProductoSimulado(
     menu: List<Producto>,
@@ -28,7 +29,9 @@ private fun seleccionarProductoSimulado(
     }
 }
 
-fun ejecutarDemostracionPizzeria(): ResumenPizzeria {
+fun ejecutarDemostracionPizzeria(
+    repository: PizzeriaRepository
+): ResumenPizzeria {
     val inventario = mutableMapOf(
         "masa" to 50,
         "queso" to 50,
@@ -37,15 +40,12 @@ fun ejecutarDemostracionPizzeria(): ResumenPizzeria {
         "piña" to 20
     )
 
-    val clientesRegistrados = mutableSetOf<Cliente>()
-
     val cliente = checkNotNull(
-        registrarClienteSimulado(
-            nombreEntrada = "Cliente de prueba",
-            emailEntrada = "cliente@pizzeria.cl",
-            telefonoEntrada = "912345678",
-            direccionEntrada = "Av. Central 123",
-            clientesRegistrados = clientesRegistrados
+        repository.registrarCliente(
+            nombre = "Cliente de prueba",
+            email = "cliente@pizzeria.cl",
+            telefono = "912345678",
+            direccion = "Av. Central 123"
         )
     ) {
         "Los datos simulados del cliente no pasaron la validación."
@@ -86,6 +86,10 @@ fun ejecutarDemostracionPizzeria(): ResumenPizzeria {
 
     check(resultadoInventario.inventarioActualizado) {
         "No hay inventario suficiente para el pedido de demostración."
+    }
+
+    check(repository.guardarPedido(pedido)) {
+        "No se pudo guardar el pedido de demostración."
     }
 
     val total = pedido.calcularTotal()
@@ -174,14 +178,10 @@ fun ejecutarDemostracionPizzeria(): ResumenPizzeria {
     verificarIgualdadYReflexion()
 
     // pedidos realizados. segundoPedido solo se usa para demostrar la combinación
-    val pedidosDia = arrayOf(pedido)
+    val pedidosDia = repository.obtenerPedidos().toTypedArray()
     verificarReportePedidos(pedidosDia)
 
-    return ResumenPizzeria(
-        totalClientes = clientesRegistrados.size,
-        totalPedidos = pedidosDia.size,
-        nombreUltimoCliente = clientesRegistrados.lastOrNull()?.nombre
-    )
+    return repository.obtenerResumen()
 }
 
 private fun buscarPedidosCompatibles(
