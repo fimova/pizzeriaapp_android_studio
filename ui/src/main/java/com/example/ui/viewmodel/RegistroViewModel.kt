@@ -3,69 +3,37 @@ package com.example.pizzeriaapp.ui.viewmodel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import com.example.data.repository.PizzeriaRepository
+import com.example.data.repository.PizzeriaRepositoryContract
 import com.example.data.repository.ResultadoRegistroPedido
 import com.example.pizzeriaapp.model.Cliente
-import com.example.pizzeriaapp.model.Producto
-import com.example.pizzeriaapp.model.ResumenPizzeria
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.delay
 import com.example.pizzeriaapp.model.Pedido
+import com.example.pizzeriaapp.model.Producto
+import androidx.lifecycle.map
 
-class PizzeriaViewModel : ViewModel() {
-
-    private val repository = PizzeriaRepository()
-    private val _cargando = MutableLiveData(true)
-    val cargando: LiveData<Boolean> = _cargando
-
-    private val _resumen = MutableLiveData<ResumenPizzeria?>()
-    val resumen: LiveData<ResumenPizzeria?> = _resumen
+// maneja la lista de clientes, el último pedido, los mensajes y las acciones de registro
+class RegistroViewModel(
+    private val repository: PizzeriaRepositoryContract
+) : ViewModel() {
 
     private val _clientes = MutableLiveData<List<Cliente>>().apply {
-        value = emptyList()
+        value = repository.obtenerClientes()
     }
     val clientes: LiveData<List<Cliente>> = _clientes
 
-    private val _productos = MutableLiveData<List<Producto>>().apply {
-        value = emptyList()
-    }
-    val productos: LiveData<List<Producto>> = _productos
-
-    private val _ultimoPedido = MutableLiveData<Pedido?>(null)
+    private val _ultimoPedido =
+        MutableLiveData<Pedido?>(repository.obtenerUltimoPedido())
     val ultimoPedido: LiveData<Pedido?> = _ultimoPedido
+
+    val resumenPedido: LiveData<ResumenPedidoUiState?> =
+        _ultimoPedido.map { pedido: Pedido? ->
+            pedido?.let { crearResumenPedidoUiState(it) }
+        }
 
     private val _error = MutableLiveData<String?>()
     val error: LiveData<String?> = _error
 
     private val _mensaje = MutableLiveData<String?>()
     val mensaje: LiveData<String?> = _mensaje
-
-    init {
-        viewModelScope.launch {
-            try {
-                val (resumenInicial, clientesIniciales, productosIniciales) =
-                    withContext(Dispatchers.IO) {
-                        Triple(
-                            repository.obtenerResumen(),
-                            repository.obtenerClientes(),
-                            repository.obtenerProductos()
-                        )
-                    }
-
-                _resumen.value = resumenInicial
-                _clientes.value = clientesIniciales
-                _productos.value = productosIniciales
-            } catch (exception: Exception) {
-                _error.value =
-                    exception.message ?: "No se pudieron cargar los datos."
-            } finally {
-                _cargando.value = false
-            }
-        }
-    }
 
     fun registrarCliente(
         nombre: String,
@@ -90,7 +58,6 @@ class PizzeriaViewModel : ViewModel() {
         }
 
         _clientes.value = repository.obtenerClientes()
-        _resumen.value = repository.obtenerResumen()
         _error.value = null
         _mensaje.value =
             if (_clientes.value.orEmpty().size > cantidadAntes) {
@@ -129,7 +96,6 @@ class PizzeriaViewModel : ViewModel() {
             )
         ) {
             is ResultadoRegistroPedido.Registrado -> {
-                _resumen.value = repository.obtenerResumen()
                 _ultimoPedido.value = resultado.pedido
                 _error.value = null
                 _mensaje.value =
@@ -171,41 +137,39 @@ class PizzeriaViewModel : ViewModel() {
         }
     }
 
-    fun recargarResumen() {
-        if (_cargando.value == true) return
-
-        viewModelScope.launch {
-            _cargando.value = true
-            _error.value = null
-
-            try {
-                val (resumenActual, clientesActuales, productosActuales) =
-                    withContext(Dispatchers.IO) {
-                        Triple(
-                            repository.obtenerResumen(),
-                            repository.obtenerClientes(),
-                            repository.obtenerProductos()
-                        )
-                    }
-
-                _resumen.value = resumenActual
-                _clientes.value = clientesActuales
-                _productos.value = productosActuales
-                _ultimoPedido.value = repository.obtenerUltimoPedido()
-
-                // duración mínima para que el indicador no desaparezca de inmediato
-                delay(400L)
-            } catch (exception: Exception) {
-                _error.value =
-                    exception.message ?: "No se pudo actualizar el resumen."
-            } finally {
-                _cargando.value = false
-            }
-        }
-    }
-
     fun limpiarMensajes() {
         _error.value = null
         _mensaje.value = null
     }
+}
+
+private fun crearResumenPedidoUiState(
+    pedido: Pedido
+): ResumenPedidoUiState {
+    val total = pedido.calcularTotal()
+
+    val motivoDescuento = when {
+        total.descuentoPorCantidad &&
+                total.descuentoPorPromocion ->
+            "por cantidad y promoción; se aplica una sola vez"
+
+        total.descuentoPorCantidad ->
+            "por cantidad"
+
+        total.descuentoPorPromocion ->
+            "por promoción vigente"
+
+        else ->
+            "no aplica"
+    }
+
+    val promocionVigente =
+        pedido.promocion?.estaVigente(pedido.fechaPedido) == true
+
+    return ResumenPedidoUiState(
+        pedido = pedido,
+        total = total,
+        promocionVigente = promocionVigente,
+        motivoDescuento = motivoDescuento
+    )
 }

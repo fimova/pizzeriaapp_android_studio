@@ -8,32 +8,72 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.pizzeriaapp.model.ResumenPizzeria
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
-import com.example.pizzeriaapp.ui.viewmodel.PizzeriaViewModel
-import com.example.pizzeriaapp.model.Pedido
+import com.example.pizzeriaapp.ui.viewmodel.ConsultaViewModel
+import com.example.pizzeriaapp.ui.viewmodel.MainViewModel
+import com.example.pizzeriaapp.ui.viewmodel.PizzeriaViewModelFactory
+import com.example.pizzeriaapp.ui.viewmodel.RegistroViewModel
 
 @Composable
 fun Greeting(modifier: Modifier = Modifier) {
-    val pizzeriaViewModel: PizzeriaViewModel = viewModel()
-    val resumen by pizzeriaViewModel.resumen.observeAsState()
-    val error by pizzeriaViewModel.error.observeAsState()
-    val mensaje by pizzeriaViewModel.mensaje.observeAsState()
-    val clientes by pizzeriaViewModel.clientes.observeAsState(emptyList())
-    val productos by pizzeriaViewModel.productos.observeAsState(emptyList())
-    val cargando by pizzeriaViewModel.cargando.observeAsState(initial = true)
-    val ultimoPedido by pizzeriaViewModel.ultimoPedido.observeAsState()
+    val mainViewModel: MainViewModel = viewModel(
+        factory = PizzeriaViewModelFactory
+    )
+    val registroViewModel: RegistroViewModel = viewModel(
+        factory = PizzeriaViewModelFactory
+    )
+    val consultaViewModel: ConsultaViewModel = viewModel(
+        factory = PizzeriaViewModelFactory
+    )
+
+    val resumen by mainViewModel.resumen.observeAsState()
+    val cargando by mainViewModel.cargando.observeAsState(initial = true)
+    val errorCarga by mainViewModel.error.observeAsState()
+
+    val clientes by registroViewModel.clientes.observeAsState(emptyList())
+    val resumenPedido by registroViewModel.resumenPedido.observeAsState()
+    val errorRegistro by registroViewModel.error.observeAsState()
+    val mensaje by registroViewModel.mensaje.observeAsState()
+
+    val productos by consultaViewModel.productos.observeAsState(emptyList())
 
     PizzeriaScreen(
         cargando = cargando,
         resumen = resumen,
-        error = error,
+        error = errorRegistro ?: errorCarga,
         mensaje = mensaje,
         clientes = clientes,
         productos = productos,
-        ultimoPedido = ultimoPedido,
-        onRegistrarCliente = pizzeriaViewModel::registrarCliente,
-        onRegistrarPedido = pizzeriaViewModel::registrarPedido,
-        onLimpiarMensajes = pizzeriaViewModel::limpiarMensajes,
-        onRecargarResumen = pizzeriaViewModel::recargarResumen,
+        resumenPedido = resumenPedido,
+        onRegistrarCliente = { nombre, email, telefono, direccion ->
+            val registrado = registroViewModel.registrarCliente(
+                nombre = nombre,
+                email = email,
+                telefono = telefono,
+                direccion = direccion
+            )
+
+            if (registrado) {
+                mainViewModel.actualizarResumen()
+            }
+
+            registrado
+        },
+        onRegistrarPedido = { cliente, producto, cantidad, notas ->
+            val registrado = registroViewModel.registrarPedido(
+                cliente = cliente,
+                producto = producto,
+                cantidad = cantidad,
+                notas = notas
+            )
+
+            if (registrado) {
+                mainViewModel.actualizarResumen()
+            }
+
+            registrado
+        },
+        onLimpiarMensajes = registroViewModel::limpiarMensajes,
+        onRecargarResumen = mainViewModel::recargarResumen,
         modifier = modifier
     )
 }
@@ -53,7 +93,7 @@ fun GreetingPreview() {
             mensaje = null,
             clientes = emptyList(),
             productos = emptyList(),
-            ultimoPedido = null,
+            resumenPedido = null,
             onRegistrarCliente = { _, _, _, _ -> false },
             onRegistrarPedido = { _, _, _, _ -> false },
             onRecargarResumen = {},

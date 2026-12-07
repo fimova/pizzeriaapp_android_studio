@@ -43,9 +43,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
-import com.example.pizzeriaapp.model.Pedido
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.style.TextAlign
+import com.example.pizzeriaapp.ui.viewmodel.ResumenPedidoUiState
 
 private enum class SeccionPizzeria(
     val titulo: String,
@@ -66,7 +66,7 @@ internal fun PizzeriaScreen(
     mensaje: String?,
     clientes: List<Cliente>,
     productos: List<Producto>,
-    ultimoPedido: Pedido?,
+    resumenPedido: ResumenPedidoUiState?,
     onRegistrarCliente: (String, String, String, String) -> Boolean,
     onRegistrarPedido: (Cliente?, Producto?, String, String) -> Boolean,
     onRecargarResumen: () -> Unit,
@@ -250,7 +250,7 @@ internal fun PizzeriaScreen(
                         onProductoSeleccionado = { productoSeleccionado = it },
                         cantidad = cantidad,
                         onCantidadChange = { cantidad = it },
-                        ultimoPedido = ultimoPedido,
+                        resumenPedido = resumenPedido,
                         notas = notas,
                         onNotasChange = { notas = it },
                         error = error,

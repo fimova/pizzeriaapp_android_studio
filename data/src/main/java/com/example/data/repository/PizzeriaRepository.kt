@@ -30,7 +30,7 @@ sealed class ResultadoRegistroPedido {
     data object ProductoNoEncontrado : ResultadoRegistroPedido()
 }
 
-class PizzeriaRepository {
+class PizzeriaRepository : PizzeriaRepositoryContract {
 
     private val clientesRegistrados = linkedSetOf<Cliente>()
     private val pedidosRealizados = mutableListOf<Pedido>()
@@ -45,7 +45,7 @@ class PizzeriaRepository {
 
     private var siguienteId = 1001L
 
-    fun registrarCliente(
+    override fun registrarCliente(
         nombre: String,
         email: String,
         telefono: String,
@@ -60,11 +60,11 @@ class PizzeriaRepository {
         )
     }
 
-    fun registrarPedido(
+    override fun registrarPedido(
         cliente: Cliente,
         producto: Producto,
         cantidadEntrada: String,
-        notas: String? = null
+        notas: String?
     ): ResultadoRegistroPedido {
         if (cliente !in clientesRegistrados) {
             return ResultadoRegistroPedido.ClienteNoRegistrado
@@ -119,19 +119,19 @@ class PizzeriaRepository {
         return true
     }
 
-    fun obtenerClientes(): List<Cliente> =
+    override fun obtenerClientes(): List<Cliente> =
         clientesRegistrados.toList()
 
-    fun obtenerProductos(): List<Producto> =
+    override fun obtenerProductos(): List<Producto> =
         CatalogoProductos.productos
 
     fun obtenerPedidos(): List<Pedido> =
         pedidosRealizados.toList()
 
-    fun obtenerUltimoPedido(): Pedido? =
+    override fun obtenerUltimoPedido(): Pedido? =
         pedidosRealizados.lastOrNull()
 
-    fun obtenerResumen(): ResumenPizzeria =
+    override fun obtenerResumen(): ResumenPizzeria =
         ResumenPizzeria(
             totalClientes = clientesRegistrados.size,
             totalPedidos = pedidosRealizados.size,

@@ -10,14 +10,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.pizzeriaapp.model.Pedido
+import com.example.pizzeriaapp.ui.viewmodel.ResumenPedidoUiState
 import com.example.pizzeriaapp.utils.TASA_DESCUENTO
 import com.example.pizzeriaapp.utils.TASA_IVA
 import com.example.pizzeriaapp.utils.formatearCLP
 
 @Composable
 internal fun ResumenPedidoCard(
-    pedido: Pedido?,
+    resumenPedido: ResumenPedidoUiState?,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
@@ -30,28 +30,11 @@ internal fun ResumenPedidoCard(
                 style = MaterialTheme.typography.titleLarge
             )
 
-            if (pedido == null) {
+            if (resumenPedido == null) {
                 Text("Aún no hay pedidos registrados.")
             } else {
-                val total = pedido.calcularTotal()
-
-                val motivoDescuento = when {
-                    total.descuentoPorCantidad &&
-                            total.descuentoPorPromocion ->
-                        "por cantidad y promoción; se aplica una sola vez"
-
-                    total.descuentoPorCantidad ->
-                        "por cantidad"
-
-                    total.descuentoPorPromocion ->
-                        "por promoción vigente"
-
-                    else ->
-                        "no aplica"
-                }
-
-                val promocionVigente =
-                    pedido.promocion?.estaVigente(pedido.fechaPedido) == true
+                val pedido = resumenPedido.pedido
+                val total = resumenPedido.total
 
                 Text("Pedido #${pedido.id}")
                 Text("Cliente: ${pedido.cliente.nombre}")
@@ -72,7 +55,11 @@ internal fun ResumenPedidoCard(
                 if (pedido.promocion != null) {
                     Text(
                         "Vigencia para la fecha del pedido: " +
-                                if (promocionVigente) "vigente" else "no vigente"
+                                if (resumenPedido.promocionVigente) {
+                                    "vigente"
+                                } else {
+                                    "no vigente"
+                                }
                     )
                 }
 
@@ -81,7 +68,7 @@ internal fun ResumenPedidoCard(
                 if (total.descuento > 0.0) {
                     Text(
                         "Descuento (${(TASA_DESCUENTO * 100).toInt()}%, " +
-                                "$motivoDescuento): " +
+                                "${resumenPedido.motivoDescuento}): " +
                                 "-${formatearCLP(total.descuento)}"
                     )
                 } else {

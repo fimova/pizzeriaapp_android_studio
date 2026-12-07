@@ -28,7 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.pizzeriaapp.model.Cliente
 import com.example.pizzeriaapp.model.Producto
-import com.example.pizzeriaapp.model.Pedido
+import com.example.pizzeriaapp.ui.viewmodel.ResumenPedidoUiState
 
 @Composable
 internal fun PedidosScreen(
@@ -40,7 +40,7 @@ internal fun PedidosScreen(
     onProductoSeleccionado: (Producto) -> Unit,
     cantidad: String,
     onCantidadChange: (String) -> Unit,
-    ultimoPedido: Pedido?,
+    resumenPedido: ResumenPedidoUiState?,
     notas: String,
     onNotasChange: (String) -> Unit,
     error: String?,
@@ -171,6 +171,6 @@ internal fun PedidosScreen(
             }
         }
 
-        ResumenPedidoCard(pedido = ultimoPedido)
+        ResumenPedidoCard(resumenPedido = resumenPedido)
     }
 }
