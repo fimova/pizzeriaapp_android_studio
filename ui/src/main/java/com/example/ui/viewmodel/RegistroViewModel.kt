@@ -8,6 +8,7 @@ import com.example.data.repository.ResultadoRegistroPedido
 import com.example.pizzeriaapp.model.Cliente
 import com.example.pizzeriaapp.model.Pedido
 import com.example.pizzeriaapp.model.Producto
+import com.example.pizzeriaapp.service.IngredienteFaltante
 import androidx.lifecycle.map
 
 // maneja la lista de clientes, el último pedido, los mensajes y las acciones de registro
@@ -34,6 +35,12 @@ class RegistroViewModel(
 
     private val _mensaje = MutableLiveData<String?>()
     val mensaje: LiveData<String?> = _mensaje
+
+    private val _faltantesInventario =
+        MutableLiveData<List<IngredienteFaltante>>(emptyList())
+
+    val faltantesInventario: LiveData<List<IngredienteFaltante>> =
+        _faltantesInventario
 
     fun registrarCliente(
         nombre: String,
@@ -67,6 +74,21 @@ class RegistroViewModel(
             }
 
         return true
+    }
+
+    fun actualizarValidacionInventario(
+        producto: Producto?,
+        cantidadEntrada: String
+    ) {
+        val cantidad = cantidadEntrada.toIntOrNull()
+
+        if (producto == null || cantidad == null || cantidad !in 1..100) {
+            _faltantesInventario.value = emptyList()
+            return
+        }
+
+        _faltantesInventario.value =
+            repository.obtenerFaltantesInventario(producto, cantidad)
     }
 
     fun registrarPedido(

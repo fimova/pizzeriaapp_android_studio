@@ -12,6 +12,10 @@ import com.example.pizzeriaapp.service.ResultadoInventario
 import com.example.pizzeriaapp.service.crearClienteValidado
 import com.example.pizzeriaapp.service.verificarYActualizarInventario
 import com.example.pizzeriaapp.utils.leerCantidadPositiva
+import com.example.pizzeriaapp.model.EstadoPedido
+import com.example.pizzeriaapp.model.Repartidor
+import com.example.pizzeriaapp.service.IngredienteFaltante
+import com.example.pizzeriaapp.service.consultarFaltantesInventario
 import java.time.LocalDate
 
 // se usa sealed class para definir resultados "cerrados" porque se están controlando las posibilidades
@@ -41,6 +45,23 @@ class PizzeriaRepository : PizzeriaRepositoryContract {
         "salsa" to 40,
         "pepperoni" to 30,
         "piña" to 20
+    )
+
+    private val repartidoresRegistrados = mutableListOf(
+        Repartidor(
+            nombre = "Repartidor Demo 1",
+            telefono = "912345678",
+            email = "repartidor1@example.com",
+            zona = "Centro",
+            prioridadCercania = 1
+        ),
+        Repartidor(
+            nombre = "Repartidor Demo 2",
+            telefono = "923456789",
+            email = "repartidor2@example.com",
+            zona = "Norte",
+            prioridadCercania = 2
+        )
     )
 
     private var siguienteId = 1001L
@@ -119,13 +140,27 @@ class PizzeriaRepository : PizzeriaRepositoryContract {
         return true
     }
 
+    override fun obtenerFaltantesInventario(
+        producto: Producto,
+        cantidad: Int
+    ): List<IngredienteFaltante> {
+        return consultarFaltantesInventario(
+            producto = producto,
+            cantidad = cantidad,
+            inventario = inventario
+        )
+    }
+
     override fun obtenerClientes(): List<Cliente> =
         clientesRegistrados.toList()
 
     override fun obtenerProductos(): List<Producto> =
         CatalogoProductos.productos
 
-    fun obtenerPedidos(): List<Pedido> =
+    override fun obtenerRepartidores(): List<Repartidor> =
+        repartidoresRegistrados.toList()
+
+    override fun obtenerPedidos(): List<Pedido> =
         pedidosRealizados.toList()
 
     override fun obtenerUltimoPedido(): Pedido? =
@@ -137,4 +172,62 @@ class PizzeriaRepository : PizzeriaRepositoryContract {
             totalPedidos = pedidosRealizados.size,
             nombreUltimoCliente = clientesRegistrados.lastOrNull()?.nombre
         )
+
+    override fun cambiarEstadoPedido(
+        pedidoId: Long,
+        nuevoEstado: EstadoPedido
+    ): Boolean {
+        val pedido = pedidosRealizados.firstOrNull { it.id == pedidoId }
+            ?: return false
+
+        return when (nuevoEstado) {
+            EstadoPedido.EN_CAMINO -> {
+                if (pedido.estado != EstadoPedido.LISTO) {
+                    return false
+                }
+
+                val repartidor = pedido.repartidor
+                    ?: asignarRepartidorDisponible(pedidoId)
+                    ?: return false
+
+                repartidor.iniciarEntrega(pedido)
+            }
+
+            EstadoPedido.ENTREGADO -> {
+                if (pedido.estado != EstadoPedido.EN_CAMINO) {
+                    return false
+                }
+
+                val repartidor = pedido.repartidor ?: return false
+                repartidor.completarEntrega(pedido)
+            }
+
+            else -> pedido.cambiarEstado(nuevoEstado)
+        }
+    }
+
+    override fun asignarRepartidorDisponible(
+        pedidoId: Long
+    ): Repartidor? {
+        val pedido = pedidosRealizados.firstOrNull { it.id == pedidoId }
+            ?: return null
+
+        if (
+            pedido.estado != EstadoPedido.LISTO ||
+            pedido.repartidor != null
+        ) {
+            return null
+        }
+
+        val repartidor = repartidoresRegistrados
+            .filter { it.disponible }
+            .minByOrNull { it.prioridadCercania }
+            ?: return null
+
+        return if (repartidor.asignarPedido(pedido)) {
+            repartidor
+        } else {
+            null
+        }
+    }
 }

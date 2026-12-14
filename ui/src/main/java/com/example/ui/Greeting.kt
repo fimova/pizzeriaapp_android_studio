@@ -10,19 +10,24 @@ import com.example.pizzeriaapp.model.ResumenPizzeria
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
 import com.example.pizzeriaapp.ui.viewmodel.ConsultaViewModel
 import com.example.pizzeriaapp.ui.viewmodel.MainViewModel
-import com.example.pizzeriaapp.ui.viewmodel.PizzeriaViewModelFactory
 import com.example.pizzeriaapp.ui.viewmodel.RegistroViewModel
+import androidx.lifecycle.ViewModelProvider
 
 @Composable
-fun Greeting(modifier: Modifier = Modifier) {
+fun Greeting(
+    viewModelFactory: ViewModelProvider.Factory,
+    onAbrirGestionPedidos: () -> Unit,
+    onAbrirSeguimientoRepartidores: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val mainViewModel: MainViewModel = viewModel(
-        factory = PizzeriaViewModelFactory
+        factory = viewModelFactory
     )
     val registroViewModel: RegistroViewModel = viewModel(
-        factory = PizzeriaViewModelFactory
+        factory = viewModelFactory
     )
     val consultaViewModel: ConsultaViewModel = viewModel(
-        factory = PizzeriaViewModelFactory
+        factory = viewModelFactory
     )
 
     val resumen by mainViewModel.resumen.observeAsState()
@@ -36,6 +41,9 @@ fun Greeting(modifier: Modifier = Modifier) {
 
     val productos by consultaViewModel.productos.observeAsState(emptyList())
 
+    val faltantesInventario by registroViewModel.faltantesInventario
+        .observeAsState(emptyList())
+
     PizzeriaScreen(
         cargando = cargando,
         resumen = resumen,
@@ -43,6 +51,10 @@ fun Greeting(modifier: Modifier = Modifier) {
         mensaje = mensaje,
         clientes = clientes,
         productos = productos,
+        faltantesInventario = faltantesInventario,
+        onValidarInventario = registroViewModel::actualizarValidacionInventario,
+        onAbrirGestionPedidos = onAbrirGestionPedidos,
+        onAbrirSeguimientoRepartidores = onAbrirSeguimientoRepartidores,
         resumenPedido = resumenPedido,
         onRegistrarCliente = { nombre, email, telefono, direccion ->
             val registrado = registroViewModel.registrarCliente(
@@ -93,9 +105,13 @@ fun GreetingPreview() {
             mensaje = null,
             clientes = emptyList(),
             productos = emptyList(),
+            faltantesInventario = emptyList(),
+            onValidarInventario = { _, _ -> },
+            onAbrirGestionPedidos = {},
             resumenPedido = null,
             onRegistrarCliente = { _, _, _, _ -> false },
             onRegistrarPedido = { _, _, _, _ -> false },
+            onAbrirSeguimientoRepartidores = {},
             onRecargarResumen = {},
             onLimpiarMensajes = {}
         )

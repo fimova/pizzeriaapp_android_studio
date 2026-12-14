@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.style.TextAlign
 import com.example.pizzeriaapp.ui.viewmodel.ResumenPedidoUiState
+import com.example.pizzeriaapp.service.IngredienteFaltante
 
 private enum class SeccionPizzeria(
     val titulo: String,
@@ -66,6 +67,10 @@ internal fun PizzeriaScreen(
     mensaje: String?,
     clientes: List<Cliente>,
     productos: List<Producto>,
+    faltantesInventario: List<IngredienteFaltante>,
+    onValidarInventario: (Producto?, String) -> Unit,
+    onAbrirGestionPedidos: () -> Unit,
+    onAbrirSeguimientoRepartidores: () -> Unit,
     resumenPedido: ResumenPedidoUiState?,
     onRegistrarCliente: (String, String, String, String) -> Boolean,
     onRegistrarPedido: (Cliente?, Producto?, String, String) -> Boolean,
@@ -203,6 +208,12 @@ internal fun PizzeriaScreen(
                 when (seccionActual) {
                     SeccionPizzeria.INICIO -> InicioScreen(
                         resumen = resumen,
+                        onAbrirRegistroCliente = {
+                            onLimpiarMensajes()
+                            seccionPendiente = SeccionPizzeria.CLIENTES
+                        },
+                        onAbrirGestionPedidos = onAbrirGestionPedidos,
+                        onAbrirSeguimientoRepartidores = onAbrirSeguimientoRepartidores,
                         modifier = contenidoModifier
                     )
 
@@ -244,15 +255,30 @@ internal fun PizzeriaScreen(
                     SeccionPizzeria.PEDIDOS -> PedidosScreen(
                         clientes = clientes,
                         productos = productos,
+                        faltantesInventario = faltantesInventario,
                         clienteSeleccionado = clienteSeleccionado,
-                        onClienteSeleccionado = { clienteSeleccionado = it },
+                        onClienteSeleccionado = {
+                            clienteSeleccionado = it
+                            onLimpiarMensajes()
+                        },
                         productoSeleccionado = productoSeleccionado,
-                        onProductoSeleccionado = { productoSeleccionado = it },
+                        onProductoSeleccionado = { producto ->
+                            productoSeleccionado = producto
+                            onLimpiarMensajes()
+                            onValidarInventario(producto, cantidad)
+                        },
                         cantidad = cantidad,
-                        onCantidadChange = { cantidad = it },
+                        onCantidadChange = { nuevaCantidad ->
+                            cantidad = nuevaCantidad
+                            onLimpiarMensajes()
+                            onValidarInventario(productoSeleccionado, nuevaCantidad)
+                        },
                         resumenPedido = resumenPedido,
                         notas = notas,
-                        onNotasChange = { notas = it },
+                        onNotasChange = {
+                            notas = it
+                            onLimpiarMensajes()
+                        },
                         error = error,
                         mensaje = mensaje,
                         onRegistrar = {
@@ -267,6 +293,7 @@ internal fun PizzeriaScreen(
                                 productoSeleccionado = null
                                 cantidad = ""
                                 notas = ""
+                                onValidarInventario(null, "")
                             }
                         },
                         modifier = contenidoModifier

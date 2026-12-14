@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.pizzeriaapp.model.Cliente
 import com.example.pizzeriaapp.model.Producto
 import com.example.pizzeriaapp.ui.viewmodel.ResumenPedidoUiState
+import com.example.pizzeriaapp.service.IngredienteFaltante
 
 @Composable
 internal fun PedidosScreen(
@@ -37,6 +38,7 @@ internal fun PedidosScreen(
     clienteSeleccionado: Cliente?,
     onClienteSeleccionado: (Cliente) -> Unit,
     productoSeleccionado: Producto?,
+    faltantesInventario: List<IngredienteFaltante>,
     onProductoSeleccionado: (Producto) -> Unit,
     cantidad: String,
     onCantidadChange: (String) -> Unit,
@@ -51,10 +53,22 @@ internal fun PedidosScreen(
     var menuClientesAbierto by remember { mutableStateOf(false) }
     var menuProductosAbierto by remember { mutableStateOf(false) }
 
+    val cantidadNumerica = cantidad.toIntOrNull()
+    val cantidadValida =
+        cantidadNumerica != null && cantidadNumerica in 1..100
+
+    val errorCantidad = when {
+        cantidad.isBlank() -> null
+        !cantidadValida ->
+            "La cantidad debe ser un número entero entre 1 y 100."
+
+        else -> null
+    }
+
     val formularioCompleto =
         clienteSeleccionado != null &&
                 productoSeleccionado != null &&
-                cantidad.isNotBlank()
+                cantidadValida
 
     Column(
         modifier = modifier
@@ -137,6 +151,7 @@ internal fun PedidosScreen(
                 OutlinedTextField(
                     value = cantidad,
                     onValueChange = onCantidadChange,
+                    isError = errorCantidad != null,
                     label = { Text("Cantidad (1–100) *") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -145,6 +160,32 @@ internal fun PedidosScreen(
                     )
                 )
 
+                if (errorCantidad != null) {
+                    Text(
+                        text = errorCantidad,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                if (faltantesInventario.isNotEmpty()) {
+                    Text(
+                        text = "Inventario insuficiente:",
+                        color = MaterialTheme.colorScheme.error
+                    )
+
+                    faltantesInventario.forEach { faltante ->
+                        val faltan =
+                            faltante.cantidadRequerida - faltante.cantidadDisponible
+
+                        Text(
+                            text = "• ${faltante.nombre}: faltan $faltan",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = notas,
                     onValueChange = onNotasChange,
@@ -152,25 +193,31 @@ internal fun PedidosScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                error?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                error?.let { textoError ->
+                    val yaMostradoEnTiempoReal =
+                        textoError.startsWith("Inventario insuficiente:") &&
+                                faltantesInventario.isNotEmpty()
+
+                    if (!yaMostradoEnTiempoReal) {
+                        Text(
+                            text = textoError,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
 
                 mensaje?.let { Text(it) }
 
                 Button(
                     onClick = onRegistrar,
-                    enabled = formularioCompleto,
+                    enabled = formularioCompleto && faltantesInventario.isEmpty(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Registrar pedido")
                 }
+
+                ResumenPedidoCard(resumenPedido = resumenPedido)
             }
         }
-
-        ResumenPedidoCard(resumenPedido = resumenPedido)
     }
 }

@@ -128,18 +128,13 @@ class Pedido(
 
     // cambiar estado del pedido
     fun cambiarEstado(nuevoEstado: EstadoPedido): Boolean {
-        val transicionPermitida = when (estado) {
-            EstadoPedido.EN_PREPARACION ->
-                nuevoEstado == EstadoPedido.LISTO
+        val requiereRepartidor =
+            nuevoEstado == EstadoPedido.EN_CAMINO ||
+                    nuevoEstado == EstadoPedido.ENTREGADO
 
-            EstadoPedido.LISTO ->
-                nuevoEstado == EstadoPedido.EN_CAMINO
-
-            EstadoPedido.EN_CAMINO ->
-                nuevoEstado == EstadoPedido.ENTREGADO
-
-            EstadoPedido.ENTREGADO -> false
-        }
+        val transicionPermitida =
+            estado.siguiente() == nuevoEstado &&
+                    (!requiereRepartidor || repartidor != null)
 
         if (transicionPermitida) {
             estado = nuevoEstado

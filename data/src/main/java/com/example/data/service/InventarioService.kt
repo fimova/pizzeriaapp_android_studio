@@ -1,6 +1,7 @@
 package com.example.pizzeriaapp.service
 
 import com.example.pizzeriaapp.model.Pedido
+import com.example.pizzeriaapp.model.Producto
 
 data class IngredienteFaltante(
     val nombre: String,
@@ -63,6 +64,29 @@ fun verificarYActualizarInventario(
                 inventarioActualizado = false,
                 faltantes = faltantes
             )
+        }
+    }
+}
+
+fun consultarFaltantesInventario(
+    producto: Producto,
+    cantidad: Int,
+    inventario: Map<String, Int>
+): List<IngredienteFaltante> {
+    if (cantidad !in 1..100) return emptyList()
+
+    return producto.ingredientes.mapNotNull { (ingrediente, cantidadPorPizza) ->
+        val cantidadRequerida = cantidadPorPizza * cantidad
+        val cantidadDisponible = inventario[ingrediente] ?: 0
+
+        if (cantidadDisponible < cantidadRequerida) {
+            IngredienteFaltante(
+                nombre = ingrediente,
+                cantidadRequerida = cantidadRequerida,
+                cantidadDisponible = cantidadDisponible
+            )
+        } else {
+            null
         }
     }
 }
