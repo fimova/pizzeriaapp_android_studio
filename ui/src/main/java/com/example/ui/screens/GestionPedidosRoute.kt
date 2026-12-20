@@ -17,6 +17,8 @@ fun GestionPedidosRoute(
     viewModelFactory: ViewModelProvider.Factory,
     onNotificarPedido: (SolicitudNotificacionPedido) -> Unit,
     onCompartirPedido: (PedidoGestionUiState) -> Unit,
+    onMostrarPromocionLocal: () -> Unit,
+    onProgramarRecordatorioLocal: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val gestionPedidosViewModel: GestionPedidosViewModel = viewModel(
@@ -28,6 +30,12 @@ fun GestionPedidosRoute(
     val mensaje by gestionPedidosViewModel.mensaje.observeAsState()
     val solicitudNotificacion by
     gestionPedidosViewModel.solicitudNotificacion.observeAsState()
+    val clientes by gestionPedidosViewModel.clientes.observeAsState(emptyList())
+    val productos by gestionPedidosViewModel.productos.observeAsState(emptyList())
+
+    LaunchedEffect(Unit) {
+        gestionPedidosViewModel.recargarDatos()
+    }
 
     LaunchedEffect(solicitudNotificacion) {
         solicitudNotificacion?.let { solicitud ->
@@ -40,10 +48,26 @@ fun GestionPedidosRoute(
         pedidos = pedidos,
         error = error,
         mensaje = mensaje,
+        clientes = clientes,
+        productos = productos,
         onAvanzarEstado = { pedidoId ->
             gestionPedidosViewModel.avanzarEstadoPedido(pedidoId)
         },
+        onActualizarPedido = { pedidoId, cliente, producto, cantidad, notas ->
+            gestionPedidosViewModel.actualizarPedido(
+                pedidoId = pedidoId,
+                cliente = cliente,
+                producto = producto,
+                cantidad = cantidad,
+                notas = notas
+            )
+        },
+        onEliminarPedido = { pedidoId ->
+            gestionPedidosViewModel.eliminarPedido(pedidoId)
+        },
         onCompartirPedido = onCompartirPedido,
+        onMostrarPromocionLocal = onMostrarPromocionLocal,
+        onProgramarRecordatorioLocal = onProgramarRecordatorioLocal,
         modifier = modifier
     )
 }

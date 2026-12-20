@@ -11,7 +11,8 @@ class Pedido(
     val items: List<ItemPedido>,
     val notas: String? = null,
     val fechaPedido: LocalDate = LocalDate.now(),
-    val promocion: Promocion? = null
+    val promocion: Promocion? = null,
+    val preferenciaEntrega: PreferenciaEntrega = PreferenciaEntrega.DOMICILIO
 ) {
 
     var estado: EstadoPedido = EstadoPedido.EN_PREPARACION
@@ -43,7 +44,16 @@ class Pedido(
         var incluyeProductoPromocionable = false
 
         for (item in items) {
-            val subtotalItem = item.producto.precio * item.cantidad
+            val factorTamano =
+                if (item.producto.categoria == CategoriaProducto.PIZZA) {
+                    item.tamano.factorPrecio
+                } else {
+                    1
+                }
+
+            val subtotalItem =
+                item.producto.precio * item.cantidad * factorTamano
+
             subtotal += subtotalItem
 
             if (item.producto.categoria == CategoriaProducto.PIZZA) {
@@ -96,19 +106,33 @@ class Pedido(
         require(promocion == otro.promocion) {
             "Solo se pueden combinar pedidos con la misma promoción."
         }
+        require(preferenciaEntrega == otro.preferenciaEntrega) {
+            "Solo se pueden combinar pedidos con la misma preferencia de entrega."
+        }
 
-        // agrupar los productos iguales y sumar sus cantidades
-        val cantidadesPorProducto = linkedMapOf<Producto, Int>()
+        // agrupar solo los ítems que tienen los mismos detalles
+        val cantidadesPorDetalle =
+            linkedMapOf<Triple<Producto, TamanoPizza, Set<String>>, Int>()
 
         for (item in items + otro.items) {
-            val cantidadActual = cantidadesPorProducto[item.producto] ?: 0
-            cantidadesPorProducto[item.producto] =
-                cantidadActual + item.cantidad
+            val detalle = Triple(
+                item.producto,
+                item.tamano,
+                item.ingredientesExcluidos
+            )
+            val cantidadActual = cantidadesPorDetalle[detalle] ?: 0
+            cantidadesPorDetalle[detalle] = cantidadActual + item.cantidad
         }
 
-        val itemsCombinados = cantidadesPorProducto.map { (producto, cantidad) ->
-            ItemPedido(producto, cantidad)
-        }
+        val itemsCombinados =
+            cantidadesPorDetalle.map { (detalle, cantidad) ->
+                ItemPedido(
+                    producto = detalle.first,
+                    cantidad = cantidad,
+                    tamano = detalle.second,
+                    ingredientesExcluidos = detalle.third
+                )
+            }
 
         val notasCombinadas = when {
             notas.isNullOrBlank() -> otro.notas
@@ -122,18 +146,22 @@ class Pedido(
             items = itemsCombinados,
             notas = notasCombinadas,
             fechaPedido = fechaPedido,
-            promocion = promocion
+            promocion = promocion,
+            preferenciaEntrega = preferenciaEntrega
         )
     }
 
     // cambiar estado del pedido
     fun cambiarEstado(nuevoEstado: EstadoPedido): Boolean {
         val requiereRepartidor =
-            nuevoEstado == EstadoPedido.EN_CAMINO ||
-                    nuevoEstado == EstadoPedido.ENTREGADO
+            preferenciaEntrega == PreferenciaEntrega.DOMICILIO &&
+                    (
+                            nuevoEstado == EstadoPedido.EN_CAMINO ||
+                                    nuevoEstado == EstadoPedido.ENTREGADO
+                            )
 
         val transicionPermitida =
-            estado.siguiente() == nuevoEstado &&
+            estado.siguiente(preferenciaEntrega) == nuevoEstado &&
                     (!requiereRepartidor || repartidor != null)
 
         if (transicionPermitida) {
@@ -143,9 +171,13 @@ class Pedido(
         return transicionPermitida
     }
 
-    // asignar repartidor al pedido
+    // asignar repartidor solo a pedidos a domicilio
     fun asignarRepartidor(nuevoRepartidor: Repartidor): Boolean {
-        if (estado != EstadoPedido.LISTO || repartidor != null) {
+        if (
+            preferenciaEntrega != PreferenciaEntrega.DOMICILIO ||
+            estado != EstadoPedido.LISTO ||
+            repartidor != null
+        ) {
             return false
         }
 

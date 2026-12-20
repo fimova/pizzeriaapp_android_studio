@@ -21,6 +21,7 @@ import com.example.pizzeriaapp.notifications.PedidoNotificacionService
 import com.example.pizzeriaapp.PizzeriaApplication
 import com.example.pizzeriaapp.ui.viewmodel.PedidoGestionUiState
 import com.example.pizzeriaapp.utils.formatearCLP
+import com.example.pizzeriaapp.notifications.NotificacionesLocales
 
 class GestionPedidosActivity : ComponentActivity() {
 
@@ -46,6 +47,26 @@ class GestionPedidosActivity : ComponentActivity() {
             }
         }
 
+    private var accionNotificacionLocalPendiente: (() -> Unit)? = null
+
+    private val permisoNotificacionesLocales =
+        registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { concedido ->
+            val accion = accionNotificacionLocalPendiente
+            accionNotificacionLocalPendiente = null
+
+            if (concedido) {
+                accion?.invoke()
+            } else {
+                Toast.makeText(
+                    this,
+                    "No se concedió permiso para las notificaciones locales.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -61,6 +82,8 @@ class GestionPedidosActivity : ComponentActivity() {
                     viewModelFactory = viewModelFactory,
                     onNotificarPedido = ::gestionarSolicitudNotificacion,
                     onCompartirPedido = ::compartirPedido,
+                    onMostrarPromocionLocal = ::mostrarPromocionLocal,
+                    onProgramarRecordatorioLocal = ::programarRecordatorioLocal,
                     modifier = Modifier.safeDrawingPadding()
                 )
             }
@@ -100,6 +123,55 @@ class GestionPedidosActivity : ComponentActivity() {
         }
 
         startService(intent)
+    }
+
+    private fun ejecutarConPermisoNotificacionesLocales(
+        accion: () -> Unit
+    ) {
+        val permisoNecesario =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED
+
+        if (permisoNecesario) {
+            accionNotificacionLocalPendiente = accion
+            permisoNotificacionesLocales.launch(
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        } else {
+            accion()
+        }
+    }
+
+    private fun mostrarPromocionLocal() {
+        ejecutarConPermisoNotificacionesLocales {
+            val mostrada = NotificacionesLocales.mostrarPromocion(this)
+
+            val mensaje = if (mostrada) {
+                "Notificación de promoción mostrada en este dispositivo."
+            } else {
+                "No se pudo mostrar. Revisa que las notificaciones estén habilitadas."
+            }
+
+            Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun programarRecordatorioLocal() {
+        ejecutarConPermisoNotificacionesLocales {
+            val programado =
+                NotificacionesLocales.programarRecordatorio(this)
+
+            val mensaje = if (programado) {
+                "Recordatorio local programado para aproximadamente 10 segundos después."
+            } else {
+                "No se pudo programar. Revisa que las notificaciones estén habilitadas."
+            }
+
+            Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun compartirPedido(pedido: PedidoGestionUiState) {

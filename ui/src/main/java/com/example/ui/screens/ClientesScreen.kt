@@ -2,6 +2,7 @@ package com.example.pizzeriaapp.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -9,12 +10,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -33,9 +40,18 @@ internal fun ClientesScreen(
     onDireccionChange: (String) -> Unit,
     error: String?,
     mensaje: String?,
+    clienteEnEdicion: Cliente?,
+    onEditar: (Cliente) -> Unit,
+    onCancelarEdicion: () -> Unit,
     onRegistrar: () -> Unit,
+    onActualizar: () -> Boolean,
+    onEliminar: (Cliente) -> Boolean,
     modifier: Modifier = Modifier
 ) {
+    var clientePendienteEliminar by remember {
+        mutableStateOf<Cliente?>(null)
+    }
+
     val formularioCompleto =
         nombre.isNotBlank() &&
                 email.isNotBlank() &&
@@ -55,7 +71,11 @@ internal fun ClientesScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Registrar cliente",
+                    text = if (clienteEnEdicion == null) {
+                        "Registrar cliente"
+                    } else {
+                        "Editar cliente"
+                    },
                     style = MaterialTheme.typography.titleLarge
                 )
 
@@ -106,18 +126,41 @@ internal fun ClientesScreen(
 
                 mensaje?.let { Text(it) }
 
-                Button(
-                    onClick = onRegistrar,
-                    enabled = formularioCompleto,
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Registrar cliente")
+                    Button(
+                        onClick = {
+                            if (clienteEnEdicion == null) {
+                                onRegistrar()
+                            } else {
+                                onActualizar()
+                            }
+                        },
+                        enabled = formularioCompleto,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            if (clienteEnEdicion == null) {
+                                "Registrar cliente"
+                            } else {
+                                "Guardar cambios"
+                            }
+                        )
+                    }
+
+                    if (clienteEnEdicion != null) {
+                        TextButton(onClick = onCancelarEdicion) {
+                            Text("Cancelar")
+                        }
+                    }
                 }
             }
         }
 
         Text(
-            "Clientes registrados",
+            text = "Clientes registrados",
             style = MaterialTheme.typography.titleLarge
         )
 
@@ -131,14 +174,65 @@ internal fun ClientesScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            cliente.nombre,
+                            text = cliente.nombre,
                             style = MaterialTheme.typography.titleMedium
                         )
-                        Text(cliente.email)
-                        Text(cliente.telefono)
+                        Text("Correo: ${cliente.email}")
+                        Text("Teléfono: ${cliente.telefono}")
+                        Text("Dirección: ${cliente.direccion}")
+
+                        Row {
+                            TextButton(onClick = { onEditar(cliente) }) {
+                                Text("Editar")
+                            }
+
+                            TextButton(
+                                onClick = {
+                                    clientePendienteEliminar = cliente
+                                }
+                            ) {
+                                Text("Eliminar")
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    clientePendienteEliminar?.let { cliente ->
+        AlertDialog(
+            onDismissRequest = {
+                clientePendienteEliminar = null
+            },
+            title = {
+                Text("Eliminar cliente")
+            },
+            text = {
+                Text(
+                    "¿Deseas eliminar a ${cliente.nombre}? " +
+                            "Si tiene pedidos asociados, no se podrá eliminar."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEliminar(cliente)
+                        clientePendienteEliminar = null
+                    }
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        clientePendienteEliminar = null
+                    }
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }

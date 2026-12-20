@@ -47,6 +47,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.text.style.TextAlign
 import com.example.pizzeriaapp.ui.viewmodel.ResumenPedidoUiState
 import com.example.pizzeriaapp.service.IngredienteFaltante
+import androidx.compose.material.icons.filled.History
+import com.example.pizzeriaapp.model.Actividad
+import com.example.pizzeriaapp.ui.screens.HistorialScreen
+import com.example.pizzeriaapp.model.PreferenciaEntrega
+import com.example.pizzeriaapp.model.TamanoPizza
 
 private enum class SeccionPizzeria(
     val titulo: String,
@@ -55,7 +60,9 @@ private enum class SeccionPizzeria(
     INICIO("Inicio", Icons.Filled.Home),
     CLIENTES("Clientes", Icons.Filled.People),
     PRODUCTOS("Productos", Icons.Filled.LocalPizza),
-    PEDIDOS("Pedidos", Icons.Filled.Receipt)
+    PEDIDOS("Pedidos", Icons.Filled.Receipt),
+
+    HISTORIAL("Historial", Icons.Filled.History)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,14 +74,27 @@ internal fun PizzeriaScreen(
     mensaje: String?,
     clientes: List<Cliente>,
     productos: List<Producto>,
+    actividades: List<Actividad>,
     faltantesInventario: List<IngredienteFaltante>,
-    onValidarInventario: (Producto?, String) -> Unit,
+    onValidarInventario: (Producto?, String, TamanoPizza, Set<String>) -> Unit,
     onAbrirGestionPedidos: () -> Unit,
     onAbrirSeguimientoRepartidores: () -> Unit,
+    onCerrarSesion: () -> Unit,
     resumenPedido: ResumenPedidoUiState?,
     onRegistrarCliente: (String, String, String, String) -> Boolean,
-    onRegistrarPedido: (Cliente?, Producto?, String, String) -> Boolean,
+    onActualizarCliente: (Cliente, String, String, String, String) -> Boolean,
+    onEliminarCliente: (Cliente) -> Boolean,
+    onRegistrarPedido: (
+        Cliente?,
+        Producto?,
+        String,
+        String,
+        TamanoPizza,
+        Set<String>,
+        PreferenciaEntrega
+    ) -> Boolean,
     onRecargarResumen: () -> Unit,
+    onRecargarHistorial: () -> Unit,
     onLimpiarMensajes: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -102,6 +122,10 @@ internal fun PizzeriaScreen(
             onRecargarResumen()
         }
 
+        if (destino == SeccionPizzeria.HISTORIAL) {
+            onRecargarHistorial()
+        }
+
         seccionPendiente = null
         contenidoVisible = true
     }
@@ -114,11 +138,34 @@ internal fun PizzeriaScreen(
     var clienteSeleccionado by remember {
         mutableStateOf<Cliente?>(null)
     }
+
+    var clienteEnEdicion by remember {
+        mutableStateOf<Cliente?>(null)
+    }
+
+    val limpiarFormularioCliente: () -> Unit = {
+        clienteEnEdicion = null
+        nombre = ""
+        email = ""
+        telefono = ""
+        direccion = ""
+    }
+
     var productoSeleccionado by remember {
         mutableStateOf<Producto?>(null)
     }
     var cantidad by remember { mutableStateOf("") }
     var notas by remember { mutableStateOf("") }
+
+    var tamanoSeleccionado by remember {
+        mutableStateOf(TamanoPizza.MEDIANA)
+    }
+    var ingredientesExcluidos by remember {
+        mutableStateOf<Set<String>>(emptySet())
+    }
+    var preferenciaEntrega by remember {
+        mutableStateOf(PreferenciaEntrega.DOMICILIO)
+    }
 
     Scaffold(
         modifier = modifier,
@@ -160,6 +207,14 @@ internal fun PizzeriaScreen(
                                     }
                                 )
                             }
+                            DropdownMenuItem(
+                                text = { Text("Cerrar sesión") },
+                                onClick = {
+                                    menuAbierto = false
+                                    onLimpiarMensajes()
+                                    onCerrarSesion()
+                                }
+                            )
                         }
                     }
                 }
@@ -229,20 +284,59 @@ internal fun PizzeriaScreen(
                         onDireccionChange = { direccion = it },
                         error = error,
                         mensaje = mensaje,
-                        onRegistrar = {
-                            val registrado = onRegistrarCliente(
-                                nombre,
-                                email,
-                                telefono,
-                                direccion
-                            )
-
-                            if (registrado) {
-                                nombre = ""
-                                email = ""
-                                telefono = ""
-                                direccion = ""
+                        clienteEnEdicion = clienteEnEdicion,
+                        onEditar = { cliente ->
+                            clienteEnEdicion = cliente
+                            nombre = cliente.nombre
+                            email = cliente.email
+                            telefono = cliente.telefono
+                                .replace("+56 (9) ", "9")
+                                .replace("-", "")
+                            direccion = if (cliente.direccion == "Sin dirección") {
+                                ""
+                            } else {
+                                cliente.direccion
                             }
+                            onLimpiarMensajes()
+                        },
+                        onCancelarEdicion = {
+                            limpiarFormularioCliente()
+                            onLimpiarMensajes()
+                        },
+                        onRegistrar = {
+                            if (onRegistrarCliente(nombre, email, telefono, direccion)) {
+                                limpiarFormularioCliente()
+                            }
+                        },
+                        onActualizar = {
+                            val cliente = clienteEnEdicion
+
+                            if (cliente == null) {
+                                false
+                            } else {
+                                val actualizado = onActualizarCliente(
+                                    cliente,
+                                    nombre,
+                                    email,
+                                    telefono,
+                                    direccion
+                                )
+
+                                if (actualizado) {
+                                    limpiarFormularioCliente()
+                                }
+
+                                actualizado
+                            }
+                        },
+                        onEliminar = { cliente ->
+                            val eliminado = onEliminarCliente(cliente)
+
+                            if (eliminado && clienteEnEdicion === cliente) {
+                                limpiarFormularioCliente()
+                            }
+
+                            eliminado
                         },
                         modifier = contenidoModifier
                     )
@@ -263,15 +357,58 @@ internal fun PizzeriaScreen(
                         },
                         productoSeleccionado = productoSeleccionado,
                         onProductoSeleccionado = { producto ->
+                            val nuevoTamano = TamanoPizza.MEDIANA
+                            val nuevosIngredientes = emptySet<String>()
+
                             productoSeleccionado = producto
+                            tamanoSeleccionado = nuevoTamano
+                            ingredientesExcluidos = nuevosIngredientes
+
                             onLimpiarMensajes()
-                            onValidarInventario(producto, cantidad)
+                            onValidarInventario(
+                                producto,
+                                cantidad,
+                                nuevoTamano,
+                                nuevosIngredientes
+                            )
+                        },
+                        tamanoSeleccionado = tamanoSeleccionado,
+                        onTamanoChange = { nuevoTamano ->
+                            tamanoSeleccionado = nuevoTamano
+                            onLimpiarMensajes()
+                            onValidarInventario(
+                                productoSeleccionado,
+                                cantidad,
+                                nuevoTamano,
+                                ingredientesExcluidos
+                            )
+                        },
+                        ingredientesExcluidos = ingredientesExcluidos,
+                        onIngredientesExcluidosChange = { nuevosIngredientes ->
+                            ingredientesExcluidos = nuevosIngredientes
+                            onLimpiarMensajes()
+                            onValidarInventario(
+                                productoSeleccionado,
+                                cantidad,
+                                tamanoSeleccionado,
+                                nuevosIngredientes
+                            )
+                        },
+                        preferenciaEntrega = preferenciaEntrega,
+                        onPreferenciaEntregaChange = { nuevaPreferencia ->
+                            preferenciaEntrega = nuevaPreferencia
+                            onLimpiarMensajes()
                         },
                         cantidad = cantidad,
                         onCantidadChange = { nuevaCantidad ->
                             cantidad = nuevaCantidad
                             onLimpiarMensajes()
-                            onValidarInventario(productoSeleccionado, nuevaCantidad)
+                            onValidarInventario(
+                                productoSeleccionado,
+                                nuevaCantidad,
+                                tamanoSeleccionado,
+                                ingredientesExcluidos
+                            )
                         },
                         resumenPedido = resumenPedido,
                         notas = notas,
@@ -286,16 +423,33 @@ internal fun PizzeriaScreen(
                                 clienteSeleccionado,
                                 productoSeleccionado,
                                 cantidad,
-                                notas
+                                notas,
+                                tamanoSeleccionado,
+                                ingredientesExcluidos,
+                                preferenciaEntrega
                             )
 
                             if (registrado) {
                                 productoSeleccionado = null
                                 cantidad = ""
                                 notas = ""
-                                onValidarInventario(null, "")
+                                tamanoSeleccionado = TamanoPizza.MEDIANA
+                                ingredientesExcluidos = emptySet()
+                                preferenciaEntrega = PreferenciaEntrega.DOMICILIO
+
+                                onValidarInventario(
+                                    null,
+                                    "",
+                                    TamanoPizza.MEDIANA,
+                                    emptySet()
+                                )
                             }
                         },
+                        modifier = contenidoModifier
+                    )
+                    SeccionPizzeria.HISTORIAL -> HistorialScreen(
+                        actividades = actividades,
+                        onRecargar = onRecargarHistorial,
                         modifier = contenidoModifier
                     )
                 }

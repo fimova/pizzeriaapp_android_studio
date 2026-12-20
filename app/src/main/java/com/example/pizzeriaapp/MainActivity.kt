@@ -12,6 +12,13 @@ import com.example.pizzeriaapp.activities.SeguimientoRepartidoresActivity
 import com.example.pizzeriaapp.ui.Greeting
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
 import com.example.pizzeriaapp.ui.viewmodel.PizzeriaViewModelFactory
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.pizzeriaapp.ui.screens.AccesoScreen
+import com.example.pizzeriaapp.ui.viewmodel.AccesoViewModel
+import com.example.pizzeriaapp.ui.screens.VistaClienteScreen
+import com.example.pizzeriaapp.ui.viewmodel.VistaClienteViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -26,25 +33,70 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PizzeriaAppTheme {
-                Greeting(
-                    viewModelFactory = viewModelFactory,
-                    onAbrirGestionPedidos = {
-                        startActivity(
-                            Intent(
-                                this@MainActivity,
-                                GestionPedidosActivity::class.java
+                val accesoViewModel: AccesoViewModel = viewModel(
+                    factory = viewModelFactory
+                )
+
+                val autenticado by accesoViewModel.autenticado
+                    .observeAsState(initial = false)
+                val errorAcceso by accesoViewModel.error.observeAsState()
+                val mensajeAcceso by accesoViewModel.mensaje.observeAsState()
+
+                val vistaClienteViewModel: VistaClienteViewModel = viewModel(
+                    factory = viewModelFactory
+                )
+
+                val clienteVista by vistaClienteViewModel.cliente.observeAsState()
+                val pedidosCliente by vistaClienteViewModel.pedidos
+                    .observeAsState(initial = emptyList())
+                val errorCliente by vistaClienteViewModel.error.observeAsState()
+
+                if (autenticado) {
+                    Greeting(
+                        viewModelFactory = viewModelFactory,
+                        onAbrirGestionPedidos = {
+                            startActivity(
+                                Intent(
+                                    this@MainActivity,
+                                    GestionPedidosActivity::class.java
+                                )
                             )
+                        },
+                        onAbrirSeguimientoRepartidores = {
+                            startActivity(
+                                Intent(
+                                    this@MainActivity,
+                                    SeguimientoRepartidoresActivity::class.java
+                                )
+                            )
+                        },
+                        onCerrarSesion = accesoViewModel::cerrarSesion
+                    )
+                } else {
+                    val clienteActual = clienteVista
+
+                    if (clienteActual != null) {
+                        VistaClienteScreen(
+                            cliente = clienteActual,
+                            pedidos = pedidosCliente,
+                            onRecargarPedidos = vistaClienteViewModel::recargarPedidos,
+                            onVolverAlAcceso = vistaClienteViewModel::cerrarSesion
                         )
-                    },
-                    onAbrirSeguimientoRepartidores = {
-                        startActivity(
-                            Intent(
-                                this@MainActivity,
-                                SeguimientoRepartidoresActivity::class.java
-                            )
+                    } else {
+                        AccesoScreen(
+                            error = errorAcceso,
+                            mensaje = mensajeAcceso,
+                            onIniciarSesion = accesoViewModel::iniciarSesion,
+                            onRecuperarContrasena = accesoViewModel::recuperarContrasena,
+                            onLimpiarMensajes = accesoViewModel::limpiarMensajes,
+                            errorCliente = errorCliente,
+                            onIdentificarCliente =
+                                vistaClienteViewModel::identificarCliente,
+                            onLimpiarErrorCliente =
+                                vistaClienteViewModel::limpiarError
                         )
                     }
-                )
+                }
             }
         }
     }

@@ -56,6 +56,11 @@
             android:name=".notifications.PedidoNotificacionService"
             android:exported="false" />
 
+        <receiver
+            android:name=".notifications.RecordatorioLocalReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <provider
             android:name=".provider.PedidosContentProvider"
             android:authorities="com.example.pizzeriaapp.provider"

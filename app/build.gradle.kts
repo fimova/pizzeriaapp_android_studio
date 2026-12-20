@@ -57,4 +57,6 @@ dependencies {
     implementation(project(":utilities"))
     implementation(project(":data"))
     implementation(project(":ui"))
+    implementation(libs.androidx.compose.runtime.livedata)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
 }

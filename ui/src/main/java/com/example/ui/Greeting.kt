@@ -12,12 +12,16 @@ import com.example.pizzeriaapp.ui.viewmodel.ConsultaViewModel
 import com.example.pizzeriaapp.ui.viewmodel.MainViewModel
 import com.example.pizzeriaapp.ui.viewmodel.RegistroViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.example.pizzeriaapp.ui.viewmodel.HistorialViewModel
+import com.example.pizzeriaapp.model.PreferenciaEntrega
+import com.example.pizzeriaapp.model.TamanoPizza
 
 @Composable
 fun Greeting(
     viewModelFactory: ViewModelProvider.Factory,
     onAbrirGestionPedidos: () -> Unit,
     onAbrirSeguimientoRepartidores: () -> Unit,
+    onCerrarSesion: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val mainViewModel: MainViewModel = viewModel(
@@ -27,6 +31,10 @@ fun Greeting(
         factory = viewModelFactory
     )
     val consultaViewModel: ConsultaViewModel = viewModel(
+        factory = viewModelFactory
+    )
+
+    val historialViewModel: HistorialViewModel = viewModel(
         factory = viewModelFactory
     )
 
@@ -44,6 +52,9 @@ fun Greeting(
     val faltantesInventario by registroViewModel.faltantesInventario
         .observeAsState(emptyList())
 
+    val actividades by historialViewModel.actividades
+        .observeAsState(emptyList())
+
     PizzeriaScreen(
         cargando = cargando,
         resumen = resumen,
@@ -51,10 +62,23 @@ fun Greeting(
         mensaje = mensaje,
         clientes = clientes,
         productos = productos,
+        actividades = actividades,
         faltantesInventario = faltantesInventario,
-        onValidarInventario = registroViewModel::actualizarValidacionInventario,
+        onValidarInventario = {
+                producto,
+                cantidad,
+                tamano,
+                ingredientesExcluidos ->
+            registroViewModel.actualizarValidacionInventario(
+                producto = producto,
+                cantidadEntrada = cantidad,
+                tamano = tamano,
+                ingredientesExcluidos = ingredientesExcluidos
+            )
+        },
         onAbrirGestionPedidos = onAbrirGestionPedidos,
         onAbrirSeguimientoRepartidores = onAbrirSeguimientoRepartidores,
+        onCerrarSesion = onCerrarSesion,
         resumenPedido = resumenPedido,
         onRegistrarCliente = { nombre, email, telefono, direccion ->
             val registrado = registroViewModel.registrarCliente(
@@ -70,12 +94,46 @@ fun Greeting(
 
             registrado
         },
-        onRegistrarPedido = { cliente, producto, cantidad, notas ->
+        onActualizarCliente = { cliente, nombre, email, telefono, direccion ->
+            val actualizado = registroViewModel.actualizarCliente(
+                cliente = cliente,
+                nombre = nombre,
+                email = email,
+                telefono = telefono,
+                direccion = direccion
+            )
+
+            if (actualizado) {
+                mainViewModel.actualizarResumen()
+            }
+
+            actualizado
+        },
+        onEliminarCliente = { cliente ->
+            val eliminado = registroViewModel.eliminarCliente(cliente)
+
+            if (eliminado) {
+                mainViewModel.actualizarResumen()
+            }
+
+            eliminado
+        },
+        onRegistrarPedido = {
+                cliente,
+                producto,
+                cantidad,
+                notas,
+                tamano,
+                ingredientesExcluidos,
+                preferenciaEntrega ->
             val registrado = registroViewModel.registrarPedido(
                 cliente = cliente,
                 producto = producto,
                 cantidad = cantidad,
-                notas = notas
+                notas = notas,
+                tamano = tamano,
+                ingredientesExcluidos = ingredientesExcluidos,
+                preferenciaEntrega = preferenciaEntrega
             )
 
             if (registrado) {
@@ -84,6 +142,7 @@ fun Greeting(
 
             registrado
         },
+        onRecargarHistorial = historialViewModel::cargarActividades,
         onLimpiarMensajes = registroViewModel::limpiarMensajes,
         onRecargarResumen = mainViewModel::recargarResumen,
         modifier = modifier
@@ -105,14 +164,19 @@ fun GreetingPreview() {
             mensaje = null,
             clientes = emptyList(),
             productos = emptyList(),
+            actividades = emptyList(),
             faltantesInventario = emptyList(),
-            onValidarInventario = { _, _ -> },
+            onValidarInventario = { _, _, _, _ -> },
             onAbrirGestionPedidos = {},
             resumenPedido = null,
             onRegistrarCliente = { _, _, _, _ -> false },
-            onRegistrarPedido = { _, _, _, _ -> false },
+            onActualizarCliente = { _, _, _, _, _ -> false },
+            onEliminarCliente = { false },
+            onRegistrarPedido = { _, _, _, _, _, _, _ -> false },
             onAbrirSeguimientoRepartidores = {},
+            onCerrarSesion = {},
             onRecargarResumen = {},
+            onRecargarHistorial = {},
             onLimpiarMensajes = {}
         )
     }

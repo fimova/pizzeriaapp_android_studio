@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.pizzeriaapp.model.CategoriaProducto
 import com.example.pizzeriaapp.ui.viewmodel.ResumenPedidoUiState
 import com.example.pizzeriaapp.utils.TASA_DESCUENTO
 import com.example.pizzeriaapp.utils.TASA_IVA
@@ -38,13 +39,39 @@ internal fun ResumenPedidoCard(
 
                 Text("Pedido #${pedido.id}")
                 Text("Cliente: ${pedido.cliente.nombre}")
+                Text(
+                    "Preferencia de entrega: " +
+                            pedido.preferenciaEntrega.etiqueta
+                )
                 Text("Productos:")
 
                 pedido.items.forEach { item ->
+                    val esPizza =
+                        item.producto.categoria == CategoriaProducto.PIZZA
+
+                    val factorPrecio =
+                        if (esPizza) item.tamano.factorPrecio else 1
+
+                    val precioUnitario =
+                        item.producto.precio * factorPrecio
+
+                    val detalleTamano =
+                        if (esPizza) " — ${item.tamano.etiqueta}" else ""
+
                     Text(
-                        "• ${item.producto.nombre} x${item.cantidad} " +
-                                "(${formatearCLP(item.producto.precio)} c/u)"
+                        "• ${item.producto.nombre} x${item.cantidad}" +
+                                "$detalleTamano " +
+                                "(${formatearCLP(precioUnitario)} c/u)"
                     )
+
+                    if (item.ingredientesExcluidos.isNotEmpty()) {
+                        Text(
+                            "  Sin: " +
+                                    item.ingredientesExcluidos
+                                        .sorted()
+                                        .joinToString()
+                        )
+                    }
                 }
 
                 Text(

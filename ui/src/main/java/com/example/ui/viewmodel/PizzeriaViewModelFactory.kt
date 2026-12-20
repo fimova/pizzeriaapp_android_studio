@@ -43,6 +43,21 @@ class PizzeriaViewModelFactory(
             return SeguimientoRepartidoresViewModel(repository) as T
         }
 
+        if (modelClass.isAssignableFrom(AccesoViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return AccesoViewModel() as T
+        }
+
+        if (modelClass.isAssignableFrom(HistorialViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return HistorialViewModel(repository) as T
+        }
+
+        if (modelClass.isAssignableFrom(VistaClienteViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return VistaClienteViewModel(repository) as T
+        }
+
         throw IllegalArgumentException(
             "ViewModel desconocido: ${modelClass.name}"
         )

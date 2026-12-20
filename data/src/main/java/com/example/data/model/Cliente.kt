@@ -1,10 +1,10 @@
 package com.example.pizzeriaapp.model
 
 class Cliente(
-    nombre: String,
-    telefono: String,
-    email: String,
-    val direccion: String,
+    override var nombre: String,
+    override var telefono: String,
+    override var email: String,
+    var direccion: String,
 ) : Usuario(nombre, telefono, email) {
 
     // == DESESTRUCTURACIÓN ==

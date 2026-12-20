@@ -10,6 +10,10 @@ import com.example.pizzeriaapp.model.Pedido
 import com.example.pizzeriaapp.model.Producto
 import com.example.pizzeriaapp.service.IngredienteFaltante
 import androidx.lifecycle.map
+import com.example.data.repository.ResultadoActualizacionCliente
+import com.example.data.repository.ResultadoEliminacionCliente
+import com.example.pizzeriaapp.model.PreferenciaEntrega
+import com.example.pizzeriaapp.model.TamanoPizza
 
 // maneja la lista de clientes, el último pedido, los mensajes y las acciones de registro
 class RegistroViewModel(
@@ -76,9 +80,89 @@ class RegistroViewModel(
         return true
     }
 
+    fun actualizarCliente(
+        cliente: Cliente,
+        nombre: String,
+        email: String,
+        telefono: String,
+        direccion: String
+    ): Boolean {
+        return when (
+            repository.actualizarCliente(
+                cliente = cliente,
+                nombre = nombre,
+                email = email,
+                telefono = telefono,
+                direccion = direccion
+            )
+        ) {
+            ResultadoActualizacionCliente.Actualizado -> {
+                _clientes.value = repository.obtenerClientes()
+                _error.value = null
+                _mensaje.value = "Cliente actualizado correctamente"
+                true
+            }
+
+            ResultadoActualizacionCliente.ClienteNoRegistrado -> {
+                _error.value = "El cliente seleccionado ya no está registrado"
+                _mensaje.value = null
+                false
+            }
+
+            ResultadoActualizacionCliente.DatosInvalidos -> {
+                _error.value = "Revisa el nombre, correo y teléfono del cliente."
+                _mensaje.value = null
+                false
+            }
+
+            ResultadoActualizacionCliente.ClienteDuplicado -> {
+                _error.value = "Ya existe un cliente con ese nombre y correo."
+                _mensaje.value = null
+                false
+            }
+        }
+    }
+
+    fun eliminarCliente(cliente: Cliente): Boolean {
+        return when (repository.eliminarCliente(cliente)) {
+            ResultadoEliminacionCliente.Eliminado -> {
+                _clientes.value = repository.obtenerClientes()
+                _error.value = null
+                _mensaje.value = "Cliente eliminado correctamente"
+                true
+            }
+
+            ResultadoEliminacionCliente.ClienteNoRegistrado -> {
+                _error.value = "El cliente seleccionado ya no está registrado."
+                _mensaje.value = null
+                false
+            }
+
+            ResultadoEliminacionCliente.ClienteConPedidos -> {
+                _error.value = "No se puede eliminar un cliente que tiene pedidos."
+                _mensaje.value = null
+                false
+            }
+        }
+    }
+
     fun actualizarValidacionInventario(
         producto: Producto?,
         cantidadEntrada: String
+    ) {
+        actualizarValidacionInventario(
+            producto = producto,
+            cantidadEntrada = cantidadEntrada,
+            tamano = TamanoPizza.MEDIANA,
+            ingredientesExcluidos = emptySet()
+        )
+    }
+
+    fun actualizarValidacionInventario(
+        producto: Producto?,
+        cantidadEntrada: String,
+        tamano: TamanoPizza,
+        ingredientesExcluidos: Set<String>
     ) {
         val cantidad = cantidadEntrada.toIntOrNull()
 
@@ -87,8 +171,12 @@ class RegistroViewModel(
             return
         }
 
-        _faltantesInventario.value =
-            repository.obtenerFaltantesInventario(producto, cantidad)
+        _faltantesInventario.value = repository.obtenerFaltantesInventario(
+            producto = producto,
+            cantidad = cantidad,
+            tamano = tamano,
+            ingredientesExcluidos = ingredientesExcluidos
+        )
     }
 
     fun registrarPedido(
@@ -96,6 +184,26 @@ class RegistroViewModel(
         producto: Producto?,
         cantidad: String,
         notas: String
+    ): Boolean {
+        return registrarPedido(
+            cliente = cliente,
+            producto = producto,
+            cantidad = cantidad,
+            notas = notas,
+            tamano = TamanoPizza.MEDIANA,
+            ingredientesExcluidos = emptySet(),
+            preferenciaEntrega = PreferenciaEntrega.DOMICILIO
+        )
+    }
+
+    fun registrarPedido(
+        cliente: Cliente?,
+        producto: Producto?,
+        cantidad: String,
+        notas: String,
+        tamano: TamanoPizza,
+        ingredientesExcluidos: Set<String>,
+        preferenciaEntrega: PreferenciaEntrega
     ): Boolean {
         if (cliente == null) {
             _error.value = "Selecciona un cliente."
@@ -114,22 +222,23 @@ class RegistroViewModel(
                 cliente = cliente,
                 producto = producto,
                 cantidadEntrada = cantidad,
-                notas = notas
+                notas = notas,
+                tamano = tamano,
+                ingredientesExcluidos = ingredientesExcluidos,
+                preferenciaEntrega = preferenciaEntrega
             )
         ) {
             is ResultadoRegistroPedido.Registrado -> {
                 _ultimoPedido.value = resultado.pedido
                 _error.value = null
                 _mensaje.value =
-                    "Pedido #${resultado.pedido.id} registrado correctamente."
+                    "Pedido #${resultado.pedido.id} registrado correctamente"
                 true
             }
 
             is ResultadoRegistroPedido.InventarioInsuficiente -> {
                 val detalle = resultado.resultado.faltantes.joinToString("\n") {
-                    val faltan =
-                        it.cantidadRequerida - it.cantidadDisponible
-
+                    val faltan = it.cantidadRequerida - it.cantidadDisponible
                     "- ${it.nombre}: faltan $faltan"
                 }
 

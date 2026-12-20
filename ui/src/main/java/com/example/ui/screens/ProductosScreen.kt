@@ -14,12 +14,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.pizzeriaapp.model.Producto
+import com.example.pizzeriaapp.model.PromocionesDemo
+import java.time.LocalDate
+
+private fun LocalDate.formatearFecha(): String {
+    val dia = dayOfMonth.toString().padStart(2, '0')
+    val mes = monthValue.toString().padStart(2, '0')
+    val anio = year.toString().padStart(4, '0')
+    return "$dia/$mes/$anio"
+}
 
 @Composable
 internal fun ProductosScreen(
     productos: List<Producto>,
     modifier: Modifier = Modifier
 ) {
+    val promocionActual = PromocionesDemo.promocionActual
+    val promocionVigente =
+        promocionActual.estaVigente(LocalDate.now())
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -42,6 +55,30 @@ internal fun ProductosScreen(
                         producto.nombre,
                         style = MaterialTheme.typography.titleMedium
                     )
+
+                    if (producto.esPromocionable()) {
+                        Text(
+                            text = if (promocionVigente) {
+                                "Promoción vigente: ${promocionActual.nombre}"
+                            } else {
+                                "Promoción no vigente: ${promocionActual.nombre}"
+                            },
+                            color = if (promocionVigente) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+
+                        Text(
+                            "Vigencia: " +
+                                    "${promocionActual.fechaInicio.formatearFecha()} " +
+                                    "al ${promocionActual.fechaFin.formatearFecha()}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
                     Text("Categoría: ${producto.categoria}")
                     Text("Precio: ${producto.precio.toLong()} CLP")
                     Text(
